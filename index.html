@@ -83,6 +83,14 @@ th{color:var(--mut);font-weight:600;font-size:12px;background:#fafbfc}
 </style>
 </head>
 <body>
+<div id="gate" style="position:fixed;inset:0;background:#0b2e4f;color:#fff;display:flex;align-items:center;justify-content:center;z-index:99;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;text-align:center;padding:20px">
+  <div>
+    <img src="novamec-logo.png" alt="Novamec" style="width:220px;background:#fff;border-radius:10px;padding:10px;margin-bottom:18px">
+    <h2 style="margin:0 0 8px">Accesso riservato</h2>
+    <p style="margin:0 0 16px;opacity:.85">Inserisci la password per vedere il piano ferie.</p>
+    <button onclick="startSync()" style="padding:10px 18px;border:0;border-radius:8px;background:#fff;color:#0b2e4f;font-weight:600;cursor:pointer">Accedi</button>
+  </div>
+</div>
 <aside>
   <div class="brand"><div style="background:#fff;border-radius:10px;padding:12px;margin-bottom:14px"><img src="novamec-logo.png" alt="Novamec" style="width:100%;display:block"></div>Piano ferie<small>Officina multiservizi</small></div>
   <button data-s="dash" class="on" onclick="go('dash')">▦ Dashboard</button>
@@ -290,10 +298,22 @@ async function pull(){
     if(j.dati&&j.dati!==lastSent&&!pushing){fromRemote(j.dati)}
   }catch(e){}
 }
+function lockApp(){localStorage.removeItem(KEY);document.getElementById('gate').style.display='flex'}
+function unlockApp(){document.getElementById('gate').style.display='none'}
 async function startSync(){
   pw=sessionStorage.getItem('pw');
-  if(!pw){pw=prompt('Password di accesso al piano ferie')||'';if(!pw)return;sessionStorage.setItem('pw',pw)}
-  try{await pull();if(!lastSent)pushRemote()}catch(e){}
+  if(!pw){
+    pw=prompt('Password di accesso al piano ferie')||'';
+    if(!pw){lockApp();return}
+    sessionStorage.setItem('pw',pw);
+  }
+  try{
+    const j=await api('GET');
+    if(j.dati){fromRemote(j.dati)}else{localSave();pushRemote()}
+    unlockApp();
+  }catch(e){
+    sessionStorage.removeItem('pw');pw=null;lockApp();return;
+  }
   setInterval(pull,5000);
 }
 
@@ -862,6 +882,7 @@ function renderAll(){
   const cur=document.querySelector('aside button.on');
 }
 
+if(!sessionStorage.getItem('pw'))localStorage.removeItem(KEY);
 load();view.setDate(1);setType('ferie');
 renderAll();
 startSync();
