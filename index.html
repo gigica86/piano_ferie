@@ -308,9 +308,7 @@ async function startSync(){
   sessionStorage.removeItem('pw');
   const err=document.getElementById('gate-err');
   err.textContent='';
-  pw=prompt('Password di accesso al piano ferie')||'';
-  if(!pw){lockApp();return}
-  sessionStorage.setItem('pw',pw);
+  pw='';
   try{
     const j=await api('GET');
     if(j.dati){fromRemote(j.dati)}else{localSave();pushRemote()}
