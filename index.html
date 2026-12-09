@@ -80,6 +80,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;background:#fafbfc}
 .err{color:var(--bad);font-size:12px;min-height:16px}
 .sel-info{font-size:13px;padding:9px;border-radius:8px;background:var(--bg);border:1px dashed var(--line);margin:8px 0}
 @media (max-width:820px){body{flex-direction:column}aside{width:100%;height:auto;position:static;display:flex;overflow-x:auto;gap:4px;padding:10px}.brand{display:none}.nav-sep{display:none}aside button{width:auto;white-space:nowrap}main{padding:16px}}
+.modal .box{max-height:90vh;overflow:auto}
 </style>
 </head>
 <body>
@@ -88,6 +89,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;background:#fafbfc}
     <img src="novamec-logo.png" alt="Novamec" style="width:220px;background:#fff;border-radius:10px;padding:10px;margin-bottom:18px">
     <h2 style="margin:0 0 8px">Accesso riservato</h2>
     <p style="margin:0 0 16px;opacity:.85">Inserisci la password per vedere il piano ferie.</p>
+    <p id="gate-err" style="color:#fecaca;min-height:20px;margin:10px 0 0"></p>
     <button onclick="startSync()" style="padding:10px 18px;border:0;border-radius:8px;background:#fff;color:#0b2e4f;font-weight:600;cursor:pointer">Accedi</button>
   </div>
 </div>
@@ -244,6 +246,7 @@ th{color:var(--mut);font-weight:600;font-size:12px;background:#fafbfc}
   <div class="acts"><button class="btn" onclick="closeM('m-blk')">Annulla</button><button class="btn pri" onclick="saveBlk()">Inserisci</button></div>
 </div></div>
 
+<div id="toast" style="position:fixed;bottom:18px;right:18px;background:#0b2e4f;color:#fff;padding:10px 14px;border-radius:8px;font-size:13px;display:none;z-index:100"></div>
 <script>
 const DEPTS=[
  {id:'acc',name:'Ufficio accettazione',min:2},
@@ -276,6 +279,7 @@ const isWork=ds=>{const g=parse(ds).getDay();return g>0&&g<6&&!holidayName(ds)};
 
 function load(){S={min:{},emps:[],abs:[],sat:{}};try{const r=localStorage.getItem(KEY);if(r)S=Object.assign(S,JSON.parse(r))}catch(e){}}
 let remoteDb=null,pushing=false,pendingPush=false,lastSent='',pw=null;
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.display='block';clearTimeout(window._tt);window._tt=setTimeout(()=>{t.style.display='none'},2500)}
 function localSave(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 function save(){localSave();pushRemote()}
 async function api(method,body){
@@ -287,7 +291,7 @@ async function pushRemote(){
   if(!pw)return;
   if(pushing){pendingPush=true;return}
   pushing=true;
-  try{lastSent=JSON.stringify(S);await api('POST',{dati:lastSent})}catch(e){}
+  try{lastSent=JSON.stringify(S);await api('POST',{dati:lastSent});toast('Salvato online')}catch(e){toast('Errore di salvataggio: riprova')}
   pushing=false;
   if(pendingPush){pendingPush=false;pushRemote()}
 }
@@ -301,20 +305,21 @@ async function pull(){
 function lockApp(){localStorage.removeItem(KEY);document.getElementById('gate').style.display='flex'}
 function unlockApp(){document.getElementById('gate').style.display='none'}
 async function startSync(){
-  pw=sessionStorage.getItem('pw');
-  if(!pw){
-    pw=prompt('Password di accesso al piano ferie')||'';
-    if(!pw){lockApp();return}
-    sessionStorage.setItem('pw',pw);
-  }
+  sessionStorage.removeItem('pw');
+  const err=document.getElementById('gate-err');
+  err.textContent='';
+  pw=prompt('Password di accesso al piano ferie')||'';
+  if(!pw){lockApp();return}
+  sessionStorage.setItem('pw',pw);
   try{
     const j=await api('GET');
     if(j.dati){fromRemote(j.dati)}else{localSave();pushRemote()}
     unlockApp();
+    if(!window._syncTimer)window._syncTimer=setInterval(pull,5000);
   }catch(e){
-    sessionStorage.removeItem('pw');pw=null;lockApp();return;
+    sessionStorage.removeItem('pw');pw=null;lockApp();
+    err.textContent=e.message==='unauthorized'?'Password non corretta':'Connessione non riuscita, riprova';
   }
-  setInterval(pull,5000);
 }
 
 function go(s){
